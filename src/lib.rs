@@ -455,7 +455,7 @@ pub fn render(p: &Pkgbuild) -> String {
     out.push_str(&format!("arch={}\n", arr(&archs)));
     out.push_str(&format!("url=\"{}\"\n", p.url));
     out.push_str(&format!("license={}\n", arr(&p.license)));
-    let srcs: Vec<String> = p.source.iter().map(|s| format!("\"{}\"", s.url)).collect();
+    let srcs: Vec<String> = p.source.iter().map(|s| s.url.clone()).collect();
     out.push_str(&format!("source={}\n", arr(&srcs)));
     let s256: Vec<String> = p
         .source
@@ -470,7 +470,7 @@ pub fn render(p: &Pkgbuild) -> String {
         let v: Vec<String> = p
             .optdepends
             .iter()
-            .map(|(a, b)| format!("\"{}: {}\"", a, b))
+            .map(|(a, b)| format!("{}: {}", a, b))
             .collect();
         out.push_str(&format!("optdepends={}\n", arr(&v)));
     }
@@ -642,5 +642,231 @@ depends=(
         assert_eq!(p.arch, vec![Arch::Any]);
         assert!(p.source.is_empty());
         assert_eq!(full_version(&p), "0.1-1");
+    }
+
+    #[test]
+    fn test_epoch_parsed_aaa() {
+        // Arrange
+        let with_epoch = "pkgname=x\npkgver=1\npkgrel=1\nepoch=2\narch=('x86_64')\n";
+        // Act
+        let p = parse(with_epoch).unwrap();
+        // Assert
+        assert_eq!(p.epoch, Some(2));
+        assert_eq!(full_version(&p), "2:1-1");
+    }
+
+    #[test]
+    fn test_pkgbase_parsed_aaa() {
+        // Arrange
+        let with_base = "pkgname=x\npkgbase=base\npkgver=1\npkgrel=1\narch=('x86_64')\n";
+        // Act
+        let p = parse(with_base).unwrap();
+        // Assert
+        assert_eq!(p.pkgbase, Some("base".to_string()));
+    }
+
+    #[test]
+    fn test_optdepends_parsed_aaa() {
+        // Arrange
+        let with_opt = r#"pkgname=x
+pkgver=1
+pkgrel=1
+arch=('x86_64')
+optdepends=('python: for python bindings' 'gtk4: for GUI')
+"#;
+        // Act
+        let p = parse(with_opt).unwrap();
+        // Assert
+        assert_eq!(p.optdepends.len(), 2);
+        assert_eq!(p.optdepends[0].0, "python");
+        assert_eq!(p.optdepends[0].1, "for python bindings");
+        assert_eq!(p.optdepends[1].0, "gtk4");
+    }
+
+    #[test]
+    fn test_options_parsed_aaa() {
+        // Arrange
+        let with_opts = r#"pkgname=x
+pkgver=1
+pkgrel=1
+arch=('x86_64')
+options=('debug' 'lto' 'docs')
+"#;
+        // Act
+        let p = parse(with_opts).unwrap();
+        // Assert
+        assert!(p.options.debug);
+        assert!(p.options.lto);
+        assert!(p.options.docs);
+        assert!(!p.options.zipman);
+    }
+
+    #[test]
+    fn test_backup_parsed_aaa() {
+        // Arrange
+        let with_backup = r#"pkgname=x
+pkgver=1
+pkgrel=1
+arch=('x86_64')
+backup=('/etc/config.conf' '/etc/defaults.conf')
+"#;
+        // Act
+        let p = parse(with_backup).unwrap();
+        // Assert
+        assert_eq!(p.backup.len(), 2);
+        assert_eq!(p.backup[0], "/etc/config.conf");
+    }
+
+    #[test]
+    fn test_groups_parsed_aaa() {
+        // Arrange
+        let with_groups = "pkgname=x\npkgver=1\npkgrel=1\narch=('x86_64')\ngroups=('base' 'devel')\n";
+        // Act
+        let p = parse(with_groups).unwrap();
+        // Assert
+        assert_eq!(p.groups, vec!["base", "devel"]);
+    }
+
+    #[test]
+    fn test_install_parsed_aaa() {
+        // Arrange
+        let with_install = "pkgname=x\npkgver=1\npkgrel=1\narch=('x86_64')\ninstall='custom-install.sh'\n";
+        // Act
+        let p = parse(with_install).unwrap();
+        // Assert
+        assert_eq!(p.install, Some("custom-install.sh".to_string()));
+    }
+
+    #[test]
+    fn test_missing_pkgname_fails_aaa() {
+        // Arrange
+        let missing = "pkgver=1\npkgrel=1\narch=('x86_64')\n";
+        // Act & Assert
+        assert!(matches!(parse(missing), Err(PkgError::MissingField("pkgname"))));
+    }
+
+    #[test]
+    fn test_missing_pkgver_fails_aaa() {
+        // Arrange
+        let missing = "pkgname=x\npkgrel=1\narch=('x86_64')\n";
+        // Act & Assert
+        assert!(matches!(parse(missing), Err(PkgError::MissingField("pkgver"))));
+    }
+
+    #[test]
+    fn test_missing_pkgrel_fails_aaa() {
+        // Arrange
+        let missing = "pkgname=x\npkgver=1\narch=('x86_64')\n";
+        // Act & Assert
+        assert!(matches!(parse(missing), Err(PkgError::MissingField("pkgrel"))));
+    }
+
+    #[test]
+    fn test_bad_source_url_fails_aaa() {
+        // Arrange: URL starting with http but missing :// triggers BadSourceUrl
+        let bad_url = r#"pkgname=x
+pkgver=1
+pkgrel=1
+arch=('x86_64')
+source=('http:example.com' 'also-bad')
+"#;
+        // Act & Assert
+        assert!(matches!(parse(bad_url), Err(PkgError::BadSourceUrl(_))));
+    }
+
+    #[test]
+    fn test_skip_hash_entries_ignored_aaa() {
+        // Arrange
+        let with_skip = r#"pkgname=x
+pkgver=1
+pkgrel=1
+arch=('x86_64')
+source=('https://a.com/f.tar.gz' 'local.patch')
+sha256sums=('SKIP' 'abc123')
+"#;
+        // Act
+        let p = parse(with_skip).unwrap();
+        // Assert
+        assert_eq!(p.source.len(), 2);
+        assert_eq!(p.source[0].sha256, None); // SKIP -> None
+        assert_eq!(p.source[1].sha256, Some("abc123".to_string()));
+    }
+
+    #[test]
+    fn test_all_arch_types_aaa() {
+        // Arrange
+        let all_arch = "pkgname=x\npkgver=1\npkgrel=1\narch=('x86_64' 'aarch64' 'any')\n";
+        // Act
+        let p = parse(all_arch).unwrap();
+        // Assert
+        assert_eq!(p.arch.len(), 3);
+        assert!(p.arch.contains(&Arch::X86_64));
+        assert!(p.arch.contains(&Arch::Aarch64));
+        assert!(p.arch.contains(&Arch::Any));
+    }
+
+    #[test]
+    fn test_render_includes_all_fields_aaa() {
+        // Arrange
+        let full = r#"pkgname=x
+pkgver=1
+pkgrel=1
+epoch=1
+pkgbase=base
+pkgdesc='Test package'
+arch=('x86_64')
+url='https://example.com'
+license=('MIT')
+source=('https://example.com/f.tar.gz')
+sha256sums=('abc123')
+depends=('foo' 'bar>=1.0')
+makedepends=('baz')
+checkdepends=('check')
+optdepends=('opt: optional')
+backup=('/etc/config')
+options=('debug' 'lto')
+install='install.sh'
+groups=('base')
+"#;
+        // Act
+        let p = parse(full).unwrap();
+        let rendered = render(&p);
+        // Assert
+        assert!(rendered.contains("pkgname=\"x\""));
+        assert!(rendered.contains("pkgver=\"1\""));
+        assert!(rendered.contains("pkgrel=1"));
+        assert!(rendered.contains("epoch=1"));
+        assert!(rendered.contains("pkgbase=\"base\""));
+        assert!(rendered.contains("arch=(\"x86_64\")"));
+        assert!(rendered.contains("source=(\"https://example.com/f.tar.gz\")"));
+        assert!(rendered.contains("depends=(\"foo\" \"bar>=1.0\")"));
+        assert!(rendered.contains("options=(\"lto\")"));
+    }
+
+    #[test]
+    fn test_duplicate_field_last_wins_aaa() {
+        // Arrange: duplicate pkgver, last should win
+        let dup = "pkgname=x\npkgver=1\npkgver=2\npkgrel=1\narch=('x86_64')\n";
+        // Act
+        let p = parse(dup).unwrap();
+        // Assert
+        assert_eq!(p.pkgver, "2");
+    }
+
+    #[test]
+    fn test_comments_ignored_aaa() {
+        // Arrange
+        let with_comments = r#"# This is a comment
+pkgname=x  # inline comment
+pkgver=1
+pkgrel=1
+arch=('x86_64')
+# Another comment
+"#;
+        // Act
+        let p = parse(with_comments).unwrap();
+        // Assert
+        assert_eq!(p.pkgname, "x");
+        assert_eq!(p.pkgver, "1");
     }
 }
