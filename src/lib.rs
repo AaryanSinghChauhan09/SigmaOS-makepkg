@@ -12,22 +12,34 @@ use std::fmt;
 /// Valid package architectures (Arch supports any; common subset listed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Arch {
-    Any, X86_64, X86_64_V3, Aarch64, Armv7h, Riscv64,
+    Any,
+    X86_64,
+    X86_64_V3,
+    Aarch64,
+    Armv7h,
+    Riscv64,
 }
 
 impl Arch {
     pub fn parse(s: &str) -> Option<Self> {
         match s {
-            "any" => Some(Self::Any), "x86_64" => Some(Self::X86_64),
-            "x86_64_v3" => Some(Self::X86_64_V3), "aarch64" => Some(Self::Aarch64),
-            "armv7h" => Some(Self::Armv7h), "riscv64" => Some(Self::Riscv64),
+            "any" => Some(Self::Any),
+            "x86_64" => Some(Self::X86_64),
+            "x86_64_v3" => Some(Self::X86_64_V3),
+            "aarch64" => Some(Self::Aarch64),
+            "armv7h" => Some(Self::Armv7h),
+            "riscv64" => Some(Self::Riscv64),
             _ => None,
         }
     }
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Any => "any", Self::X86_64 => "x86_64", Self::X86_64_V3 => "x86_64_v3",
-            Self::Aarch64 => "aarch64", Self::Armv7h => "armv7h", Self::Riscv64 => "riscv64",
+            Self::Any => "any",
+            Self::X86_64 => "x86_64",
+            Self::X86_64_V3 => "x86_64_v3",
+            Self::Aarch64 => "aarch64",
+            Self::Armv7h => "armv7h",
+            Self::Riscv64 => "riscv64",
         }
     }
 }
@@ -45,14 +57,14 @@ pub struct Source {
 /// Build options (Arch `options=()` array).
 #[derive(Debug, Clone, Default)]
 pub struct Options {
-    pub debug: bool,         // !debug → strip
-    pub lto: bool,           // lto
-    pub docs: bool,          // docs
-    pub emptydirs: bool,     // emptydirs
-    pub zipman: bool,        // zipman
-    pub purge: bool,         // purge
-    pub ccache: bool,        // ccache
-    pub staticlibs: bool,    // staticlibs
+    pub debug: bool,      // !debug → strip
+    pub lto: bool,        // lto
+    pub docs: bool,       // docs
+    pub emptydirs: bool,  // emptydirs
+    pub zipman: bool,     // zipman
+    pub purge: bool,      // purge
+    pub ccache: bool,     // ccache
+    pub staticlibs: bool, // staticlibs
 }
 
 impl Options {
@@ -75,7 +87,9 @@ impl Options {
     }
     fn negated(list: &[String]) -> Vec<String> {
         // '!debug' style entries → strip '!'
-        list.iter().filter_map(|s| s.strip_prefix('!').map(String::from)).collect()
+        list.iter()
+            .filter_map(|s| s.strip_prefix('!').map(String::from))
+            .collect()
     }
 }
 
@@ -85,7 +99,7 @@ pub struct Pkgbuild {
     pub pkgname: String,
     pub pkgbase: Option<String>,
     pub pkgver: String,
-    pub pkgrel: String,          // e.g. "1" or "1.1"
+    pub pkgrel: String, // e.g. "1" or "1.1"
     pub epoch: Option<u32>,
     pub pkgdesc: String,
     pub arch: Vec<Arch>,
@@ -98,7 +112,7 @@ pub struct Pkgbuild {
     pub optdepends: Vec<(String, String)>, // (pkg, description)
     pub backup: Vec<String>,
     pub options: Options,
-    pub install: Option<String>,  // .install script name
+    pub install: Option<String>, // .install script name
     pub groups: Vec<String>,
 }
 
@@ -114,11 +128,17 @@ pub fn full_version(p: &Pkgbuild) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PkgError {
     MissingField(&'static str),
-    BadField { field: &'static str, value: String, reason: String },
+    BadField {
+        field: &'static str,
+        value: String,
+        reason: String,
+    },
     NoArch,
     DuplicateSource(String),
     BadSourceUrl(String),
-    SourceHashMismatch { url: String },
+    SourceHashMismatch {
+        url: String,
+    },
     BadPkgname(String),
     BadPkgver(String),
     BadPkgrel(String),
@@ -128,13 +148,15 @@ impl fmt::Display for PkgError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingField(f2) => write!(f, "missing required field {}", f2),
-            Self::BadField { field, value, reason } =>
-                write!(f, "bad {} {:?}: {}", field, value, reason),
+            Self::BadField {
+                field,
+                value,
+                reason,
+            } => write!(f, "bad {} {:?}: {}", field, value, reason),
             Self::NoArch => write!(f, "arch array is empty or invalid"),
             Self::DuplicateSource(u) => write!(f, "duplicate source {}", u),
             Self::BadSourceUrl(u) => write!(f, "unparseable source URL {}", u),
-            Self::SourceHashMismatch { url } =>
-                write!(f, "source {} has conflicting hashes", url),
+            Self::SourceHashMismatch { url } => write!(f, "source {} has conflicting hashes", url),
             Self::BadPkgname(n) => write!(f, "bad pkgname {:?}", n),
             Self::BadPkgver(v) => write!(f, "bad pkgver {:?}", v),
             Self::BadPkgrel(r) => write!(f, "bad pkgrel {:?}", r),
@@ -146,24 +168,30 @@ impl std::error::Error for PkgError {}
 
 /// Arch pkgname rules: lowercase alnum + @ . _ + - ; no leading -/. ; max sensible.
 fn valid_pkgname(n: &str) -> bool {
-    !n.is_empty() && n.len() <= 255
-        && n.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()
-            || matches!(c, '@' | '.' | '_' | '+' | '-'))
-        && !n.starts_with('-') && !n.starts_with('.')
-        && !n.ends_with('-') && !n.ends_with('.')
+    !n.is_empty()
+        && n.len() <= 255
+        && n.chars().all(|c| {
+            c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '@' | '.' | '_' | '+' | '-')
+        })
+        && !n.starts_with('-')
+        && !n.starts_with('.')
+        && !n.ends_with('-')
+        && !n.ends_with('.')
 }
 
 /// pkgver: alphanumeric + . _ + ~ (no '-'; dash separates pkgrel).
 fn valid_pkgver(v: &str) -> bool {
-    !v.is_empty() && v.len() <= 128
-        && v.chars().all(|c| c.is_ascii_alphanumeric()
-            || matches!(c, '.' | '_' | '+' | '~'))
+    !v.is_empty()
+        && v.len() <= 128
+        && v.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '~'))
 }
 
 /// pkgrel: positive integer, optionally dotted (1, 1.1).
 fn valid_pkgrel(r: &str) -> bool {
     !r.is_empty()
-        && r.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+        && r.split('.')
+            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// Parse a single-quoted or bare bash array literal: ("a" "b" 'c').
@@ -177,18 +205,24 @@ fn parse_array(body: &str) -> Vec<String> {
                 let quote = c;
                 while let Some(&n) = chars.peek() {
                     chars.next();
-                    if n == quote { break; }
+                    if n == quote {
+                        break;
+                    }
                     cur.push(n);
                 }
                 out.push(std::mem::take(&mut cur));
             }
             c if c.is_whitespace() => {
-                if !cur.is_empty() { out.push(std::mem::take(&mut cur)); }
+                if !cur.is_empty() {
+                    out.push(std::mem::take(&mut cur));
+                }
             }
             _ => cur.push(c),
         }
     }
-    if !cur.is_empty() { out.push(cur); }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
     out
 }
 
@@ -218,10 +252,10 @@ fn extract_assignments(text: &str) -> Vec<(String, String)> {
         // key=(...) possibly multi-line
         if let Some(eq) = line.find('=') {
             let key = line[..eq].trim().to_string();
-            let val = line[eq+1..].trim().to_string();
+            let val = line[eq + 1..].trim().to_string();
             if val.starts_with('(') {
                 if val.ends_with(')') && val.len() > 2 {
-                    out.push((key, val[1..val.len()-1].to_string()));
+                    out.push((key, val[1..val.len() - 1].to_string()));
                 } else {
                     in_array = Some((key, val[1..].to_string()));
                 }
@@ -242,7 +276,8 @@ pub fn parse(text: &str) -> Result<Pkgbuild, PkgError> {
     }
     let get = |k: &str| map.get(k).and_then(|v| v.last()).cloned();
     let arr = |k: &str| -> Vec<String> {
-        map.get(k).map(|v| v.last().map(|s| parse_array(s)).unwrap_or_default())
+        map.get(k)
+            .map(|v| v.last().map(|s| parse_array(s)).unwrap_or_default())
             .unwrap_or_default()
     };
 
@@ -271,7 +306,10 @@ pub fn parse(text: &str) -> Result<Pkgbuild, PkgError> {
     for a in &arch_strs {
         let a = a.trim_matches(|c| c == '"' || c == '\'');
         arch.push(Arch::parse(a).ok_or_else(|| PkgError::BadField {
-            field: "arch", value: a.into(), reason: "unknown arch".into() })?);
+            field: "arch",
+            value: a.into(),
+            reason: "unknown arch".into(),
+        })?);
     }
 
     // sources: merge source[] + *sums[] arrays positionally
@@ -283,7 +321,9 @@ pub fn parse(text: &str) -> Result<Pkgbuild, PkgError> {
     let mut seen = std::collections::BTreeSet::new();
     for (i, u) in src_urls.iter().enumerate() {
         let u = u.trim_matches(|c| c == '"' || c == '\'').to_string();
-        if u.is_empty() { continue; }
+        if u.is_empty() {
+            continue;
+        }
         if !seen.insert(u.clone()) {
             return Err(PkgError::DuplicateSource(u));
         }
@@ -296,7 +336,11 @@ pub fn parse(text: &str) -> Result<Pkgbuild, PkgError> {
         let pick = |v: &Vec<String>| -> Option<String> {
             v.get(i).and_then(|h| {
                 let h = h.trim();
-                if h == "SKIP" || h.is_empty() { None } else { Some(h.to_string()) }
+                if h == "SKIP" || h.is_empty() {
+                    None
+                } else {
+                    Some(h.to_string())
+                }
             })
         };
         source.push(Source {
@@ -309,24 +353,38 @@ pub fn parse(text: &str) -> Result<Pkgbuild, PkgError> {
     }
 
     // optdepends: "pkg: description" entries
-    let optdepends = arr("optdepends").iter().filter_map(|s| {
-        s.split_once(':').map(|(p, d)| {
-            (p.trim().trim_matches(|c| c=='"'||c=='\'').to_string(),
-             d.trim().trim_matches(|c| c=='"'||c=='\'').to_string())
+    let optdepends = arr("optdepends")
+        .iter()
+        .filter_map(|s| {
+            s.split_once(':').map(|(p, d)| {
+                (
+                    p.trim().trim_matches(|c| c == '"' || c == '\'').to_string(),
+                    d.trim().trim_matches(|c| c == '"' || c == '\'').to_string(),
+                )
+            })
         })
-    }).collect();
+        .collect();
 
     let options_raw: Vec<String> = arr("options")
-        .iter().map(|s| s.trim_matches(|c| c=='"'||c=='\'').to_string()).collect();
+        .iter()
+        .map(|s| s.trim_matches(|c| c == '"' || c == '\'').to_string())
+        .collect();
 
     Ok(Pkgbuild {
         pkgname,
-        pkgbase: get("pkgbase").map(|s| s.trim_matches(|c| c=='"'||c=='\'').to_string()),
-        pkgver, pkgrel, epoch,
-        pkgdesc: get("pkgdesc").unwrap_or_default()
-            .trim_matches(|c| c=='"'||c=='\'').to_string(),
-        arch, url: get("url").unwrap_or_default()
-            .trim_matches(|c| c=='"'||c=='\'').to_string(),
+        pkgbase: get("pkgbase").map(|s| s.trim_matches(|c| c == '"' || c == '\'').to_string()),
+        pkgver,
+        pkgrel,
+        epoch,
+        pkgdesc: get("pkgdesc")
+            .unwrap_or_default()
+            .trim_matches(|c| c == '"' || c == '\'')
+            .to_string(),
+        arch,
+        url: get("url")
+            .unwrap_or_default()
+            .trim_matches(|c| c == '"' || c == '\'')
+            .to_string(),
         license: arr("license"),
         source,
         depends: arr("depends"),
@@ -334,9 +392,13 @@ pub fn parse(text: &str) -> Result<Pkgbuild, PkgError> {
         checkdepends: arr("checkdepends"),
         optdepends,
         backup: arr("backup"),
-        options: Options::parse(&Options::negated(&options_raw).into_iter()
-            .chain(options_raw.iter().filter(|s| !s.starts_with('!')).cloned()).collect::<Vec<_>>()),
-        install: get("install").map(|s| s.trim_matches(|c| c=='"'||c=='\'').to_string()),
+        options: Options::parse(
+            &Options::negated(&options_raw)
+                .into_iter()
+                .chain(options_raw.iter().filter(|s| !s.starts_with('!')).cloned())
+                .collect::<Vec<_>>(),
+        ),
+        install: get("install").map(|s| s.trim_matches(|c| c == '"' || c == '\'').to_string()),
         groups: arr("groups"),
     })
 }
@@ -344,26 +406,50 @@ pub fn parse(text: &str) -> Result<Pkgbuild, PkgError> {
 /// Render a Pkgbuild back to PKGBUILD text (deterministic order).
 pub fn render(p: &Pkgbuild) -> String {
     let arr = |v: &[String]| -> String {
-        if v.is_empty() { "()".into() } else {
-            format!("({})", v.iter().map(|s| format!("\"{}\"", s)).collect::<Vec<_>>().join(" "))
+        if v.is_empty() {
+            "()".into()
+        } else {
+            format!(
+                "({})",
+                v.iter()
+                    .map(|s| format!("\"{}\"", s))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            )
         }
     };
     let opt = {
         let mut o = vec![];
-        if p.options.lto { o.push("lto".to_string()); }
-        if p.options.docs { o.push("docs".to_string()); }
-        if p.options.emptydirs { o.push("emptydirs".to_string()); }
-        if p.options.zipman { o.push("zipman".to_string()); }
-        if p.options.ccache { o.push("ccache".to_string()); }
-        if p.options.staticlibs { o.push("staticlibs".to_string()); }
+        if p.options.lto {
+            o.push("lto".to_string());
+        }
+        if p.options.docs {
+            o.push("docs".to_string());
+        }
+        if p.options.emptydirs {
+            o.push("emptydirs".to_string());
+        }
+        if p.options.zipman {
+            o.push("zipman".to_string());
+        }
+        if p.options.ccache {
+            o.push("ccache".to_string());
+        }
+        if p.options.staticlibs {
+            o.push("staticlibs".to_string());
+        }
         arr(&o)
     };
     let mut out = String::new();
     out.push_str(&format!("pkgname=\"{}\"\n", p.pkgname));
-    if let Some(b) = &p.pkgbase { out.push_str(&format!("pkgbase=\"{}\"\n", b)); }
+    if let Some(b) = &p.pkgbase {
+        out.push_str(&format!("pkgbase=\"{}\"\n", b));
+    }
     out.push_str(&format!("pkgver=\"{}\"\n", p.pkgver));
     out.push_str(&format!("pkgrel={}\n", p.pkgrel));
-    if let Some(e) = p.epoch { out.push_str(&format!("epoch={}\n", e)); }
+    if let Some(e) = p.epoch {
+        out.push_str(&format!("epoch={}\n", e));
+    }
     out.push_str(&format!("pkgdesc=\"{}\"\n", p.pkgdesc));
     let archs: Vec<String> = p.arch.iter().map(|a| a.as_str().to_string()).collect();
     out.push_str(&format!("arch={}\n", arr(&archs)));
@@ -371,18 +457,30 @@ pub fn render(p: &Pkgbuild) -> String {
     out.push_str(&format!("license={}\n", arr(&p.license)));
     let srcs: Vec<String> = p.source.iter().map(|s| format!("\"{}\"", s.url)).collect();
     out.push_str(&format!("source={}\n", arr(&srcs)));
-    let s256: Vec<String> = p.source.iter()
-        .map(|s| s.sha256.clone().unwrap_or_else(|| "SKIP".into())).collect();
+    let s256: Vec<String> = p
+        .source
+        .iter()
+        .map(|s| s.sha256.clone().unwrap_or_else(|| "SKIP".into()))
+        .collect();
     out.push_str(&format!("sha256sums={}\n", arr(&s256)));
-    if !p.depends.is_empty() { out.push_str(&format!("depends={}\n", arr(&p.depends))); }
+    if !p.depends.is_empty() {
+        out.push_str(&format!("depends={}\n", arr(&p.depends)));
+    }
     if !p.optdepends.is_empty() {
-        let v: Vec<String> = p.optdepends.iter()
-            .map(|(a,b)| format!("\"{}: {}\"", a, b)).collect();
+        let v: Vec<String> = p
+            .optdepends
+            .iter()
+            .map(|(a, b)| format!("\"{}: {}\"", a, b))
+            .collect();
         out.push_str(&format!("optdepends={}\n", arr(&v)));
     }
-    if !p.backup.is_empty() { out.push_str(&format!("backup={}\n", arr(&p.backup))); }
+    if !p.backup.is_empty() {
+        out.push_str(&format!("backup={}\n", arr(&p.backup)));
+    }
     out.push_str(&format!("options={}\n", opt));
-    if let Some(i) = &p.install { out.push_str(&format!("install={}\n", i)); }
+    if let Some(i) = &p.install {
+        out.push_str(&format!("install={}\n", i));
+    }
     out
 }
 
@@ -435,10 +533,14 @@ install=hello.install
     #[test]
     fn test_missing_required_fields_aaa() {
         // Arrange & Act & Assert
-        assert!(matches!(parse("pkgver=1\npkgrel=1\narch=('x86_64')\n"),
-            Err(PkgError::MissingField("pkgname"))));
-        assert!(matches!(parse("pkgname=x\npkgrel=1\narch=('x86_64')\n"),
-            Err(PkgError::MissingField("pkgver"))));
+        assert!(matches!(
+            parse("pkgver=1\npkgrel=1\narch=('x86_64')\n"),
+            Err(PkgError::MissingField("pkgname"))
+        ));
+        assert!(matches!(
+            parse("pkgname=x\npkgrel=1\narch=('x86_64')\n"),
+            Err(PkgError::MissingField("pkgver"))
+        ));
     }
 
     #[test]
@@ -451,9 +553,8 @@ install=hello.install
     #[test]
     fn test_bad_names_rejected_aaa() {
         // Arrange & Act & Assert
-        let mk = |name: &str| format!(
-            "pkgname={}\npkgver=1\npkgrel=1\narch=('x86_64')\n", name);
-        assert!(parse(&mk("Bad-Name")).is_err());       // uppercase
+        let mk = |name: &str| format!("pkgname={}\npkgver=1\npkgrel=1\narch=('x86_64')\n", name);
+        assert!(parse(&mk("Bad-Name")).is_err()); // uppercase
         assert!(parse(&mk("-leading")).is_err());
         assert!(parse(&mk("trailing-")).is_err());
         assert!(parse(&mk("ok_name+1.2")).is_ok());
