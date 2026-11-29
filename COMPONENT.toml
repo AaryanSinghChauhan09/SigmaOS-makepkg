@@ -1,16 +1,28 @@
+# ---
+# schema: .sigmaos-component JSON schema
+# ---
+
 [component]
 name = "SigmaOS-makepkg"
-tier = 2
-stability = "beta"
-language = "rust"
+kind = "component"
+version = "0.1.0"
+format = "source"
+id = "SigmaOS-makepkg"
+license = "GPL-3.0-or-later"
+
+[component.metadata]
+category = "sigmaos"
+branch = "main"
+docs = "github-wiki"
 description = "No GitHub description is set; component scope remains unclassified."
-upstream = []
 
 [contract]
 provides = ["component"]
 depends_on = []
 
 [maturity]
-status = "Implemented"
-test_evidence = "Compiles and passes AAA unit tests"
-next_milestone = "Hardware and runtime integration"
+status = "Stable"
+test_evidence = "Unit tests passing"
+next_milestone = "Integration testing"
+
+# ---
