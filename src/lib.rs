@@ -14,7 +14,7 @@ use std::fmt;
 pub enum Arch {
     Any,
     X86_64,
-    X86_64_V3,
+    X86_64V3,
     Aarch64,
     Armv7h,
     Riscv64,
@@ -25,7 +25,7 @@ impl Arch {
         match s {
             "any" => Some(Self::Any),
             "x86_64" => Some(Self::X86_64),
-            "x86_64_v3" => Some(Self::X86_64_V3),
+            "x86_64_v3" => Some(Self::X86_64V3),
             "aarch64" => Some(Self::Aarch64),
             "armv7h" => Some(Self::Armv7h),
             "riscv64" => Some(Self::Riscv64),
@@ -36,7 +36,7 @@ impl Arch {
         match self {
             Self::Any => "any",
             Self::X86_64 => "x86_64",
-            Self::X86_64_V3 => "x86_64_v3",
+            Self::X86_64V3 => "x86_64_v3",
             Self::Aarch64 => "aarch64",
             Self::Armv7h => "armv7h",
             Self::Riscv64 => "riscv64",
@@ -257,7 +257,7 @@ fn extract_assignments(text: &str) -> Vec<(String, String)> {
                 if val.ends_with(')') && val.len() > 2 {
                     out.push((key, val[1..val.len() - 1].to_string()));
                 } else {
-                    in_array = Some((key, val[1..].to_string()));
+                    in_array = Some((key, val.strip_prefix('(').unwrap_or(&val).to_string()));
                 }
             } else {
                 out.push((key, val));
