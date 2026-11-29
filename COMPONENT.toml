@@ -1,0 +1,16 @@
+[component]
+kind = "tool"
+version = "0.1.0"
+format = "shell"
+id = "sigmaos-makepkg"
+license = "GPL-3.0-or-later"
+description = "SigmaOS package builder inspired by Arch makepkg. Builds packages from PKGBUILD-like specs, downloads sources, and tracks builds in solver DB."
+
+[contract]
+provides = ["package-build", "pkgbuild", "makepkg"]
+depends_on = ["sigmaos-pm", "sigmaos-pkg-solver"]
+
+[maturity]
+status = "alpha"
+test_evidence = "shell script, bash -n syntax check"
+next_milestone = "Add PKGBUILD parser, source verification, package signing"
