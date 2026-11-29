@@ -14,3 +14,11 @@ cargo test
 ```
 
 Part of the SigmaOS multi-repository component ecosystem.
+
+## See Also
+
+- [[SigmaOS-pm]] - Package manager dispatcher
+- [[SigmaOS-pkg-solver]] - Dependency solver
+- [[SigmaOS-pacman]] - Arch package manager wrapper
+- [[SigmaOS-yay]] - AUR helper
+- [[SigmaOS-pkgfile]] - File-to-package lookup
