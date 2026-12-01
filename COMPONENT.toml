@@ -14,7 +14,7 @@ license = "GPL-3.0-or-later"
 category = "sigmaos"
 branch = "main"
 docs = "github-wiki"
-description = "No GitHub description is set; component scope remains unclassified."
+description = "SigmaOS-makepkg: Arch PKGBUILD parser and package-build model."
 
 [contract]
 provides = ["component"]
