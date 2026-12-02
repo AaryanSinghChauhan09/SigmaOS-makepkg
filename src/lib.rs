@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 //! SigmaOS-makepkg: Arch PKGBUILD parser and package-build model.
 //!
 //! Real implementation: parses PKGBUILD bash-assignment syntax into a
