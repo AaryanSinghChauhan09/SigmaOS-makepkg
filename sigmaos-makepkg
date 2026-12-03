@@ -14,6 +14,7 @@
 #       --packagelist Print the package filename that would be built
 #       --repackage    Re-archive existing pkg/ without rebuilding
 #       --allsource    Re-download all sources even if cached
+#       --sign         GPG-sign the package (.pkg.tar.zst.sig)
 #   -e, --noextract   Do not extract sources
 #   -c, --clean       Clean up work files after build
 #   --hold            Hold package version after install
@@ -301,6 +302,27 @@ archive_package() {
     BUILT_PKGFILE="$PKGDEST/$pkgfile"
 }
 
+# GPG-sign a package archive, producing <pkgfile>.sig (makepkg --sign).
+# Uses $GPG_SIGNER as the local user key when set.
+sign_package() {
+    local pkgfile="$1"
+    if ! command -v gpg >/dev/null 2>&1; then
+        log_error "gpg not found — cannot sign package"
+        return 1
+    fi
+    local args=(--batch --yes --pinentry-mode loopback --detach-sign
+                -o "$pkgfile.sig")
+    if [[ -n "${GPG_SIGNER:-}" ]]; then
+        args+=(--local-user "$GPG_SIGNER")
+    fi
+    if gpg "${args[@]}" "$pkgfile" >/dev/null 2>&1; then
+        log_info "Package signed: $(basename "$pkgfile").sig"
+    else
+        log_error "gpg signing failed for $pkgfile"
+        return 1
+    fi
+}
+
 # --repackage: rebuild the package archive from the existing pkg/ tree
 # without re-running build()/package() (makepkg parity).
 repackage_package() {
@@ -336,7 +358,7 @@ install_deps() {
 # Main
 main() {
     local syncdeps=false install=false force=false nobuild=false noextract=false clean=false geninteg=false
-    local hold=false release=false packagelist=false repackage=false allsource=false
+    local hold=false release=false packagelist=false repackage=false allsource=false sign=false
     local spec_file=""
 
     while [[ $# -gt 0 ]]; do
@@ -351,6 +373,7 @@ main() {
             --packagelist) packagelist=true; shift ;;
             --repackage) repackage=true; shift ;;
             --allsource) allsource=true; shift ;;
+            --sign) sign=true; shift ;;
             --hold) hold=true; shift ;;
             --release) release=true; shift ;;
             -h|--help)
@@ -420,13 +443,20 @@ main() {
         exit 1
     fi
 
+    # Sign the package archive when requested.
+    if $sign && [[ -f "$pkgfile" ]]; then
+        sign_package "$pkgfile" || exit 1
+    fi
+
     # Install if requested
     if $install; then
         log_info "Installing $pkgfile"
-        if command -v pacman &>/dev/null; then
+        if command -v sigmaos-pacman &>/dev/null; then
+            sudo sigmaos-pacman install "$pkgfile"
+        elif command -v pacman &>/dev/null; then
             sudo pacman -U "$pkgfile"
         else
-            log_error "pacman not found"
+            log_error "no package manager found"
             exit 1
         fi
 
