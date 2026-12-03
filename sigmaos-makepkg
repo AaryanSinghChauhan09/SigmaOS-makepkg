@@ -10,6 +10,7 @@
 #   -i, --install     Install package after build
 #   -f, --force       Overwrite existing package
 #   -o, --nobuild     Download sources only
+#   -g, --geninteg    Regenerate sha256sums and exit
 #   -e, --noextract   Do not extract sources
 #   -c, --clean       Clean up work files after build
 #   --hold            Hold package version after install
@@ -122,8 +123,10 @@ source_filename() {
 }
 
 # Download sources and verify sha256sums (makepkg parity).
+# Pass "false" as $2 to skip checksum verification (--geninteg).
 download_sources() {
     local spec_file="$1"
+    local verify="${2:-true}"
     local srcdir="$SRCDEST/$(basename "$spec_file" .PKGBUILD)"
     mkdir -p "$srcdir"
 
@@ -157,7 +160,7 @@ download_sources() {
 
     # Verify checksums — sha256sums entries align with source order;
     # "SKIP" entries are allowed (makepkg parity).
-    if [[ ${#sums[@]} -gt 0 ]]; then
+    if [[ "$verify" == "true" && ${#sums[@]} -gt 0 ]]; then
         i=0
         for src in "${sources[@]}"; do
             local sum=""
@@ -180,6 +183,54 @@ download_sources() {
             log_info "Checksum verified: $filename"
         done
     fi
+}
+
+# Regenerate sha256sums from downloaded sources (makepkg -g/--geninteg).
+gen_integ() {
+    local spec_file="$1"
+    download_sources "$spec_file" false
+
+    local srcdir="$SRCDEST/$(basename "$spec_file" .PKGBUILD)"
+    local sources=()
+    while IFS= read -r s; do [[ -n "$s" ]] && sources+=("$s"); done \
+        < <(extract_array "$spec_file" source)
+
+    local sums=()
+    for src in "${sources[@]}"; do
+        # VCS sources cannot be hashed deterministically.
+        if [[ "$src" == git+* || "$src" == hg+* || "$src" == svn+* || "$src" == bzr+* || "$src" == *"::git+"* ]]; then
+            sums+=("SKIP")
+            continue
+        fi
+        local filename file actual
+        filename=$(source_filename "$src")
+        file="$srcdir/$filename"
+        if [[ ! -f "$file" ]]; then
+            log_error "Cannot checksum missing source: $filename"
+            return 1
+        fi
+        actual=$(sha256sum "$file" | awk '{print $1}')
+        sums+=("$actual")
+    done
+
+    # Rewrite the sha256sums=(...) assignment in the spec file.
+    local i=0 entries=""
+    for sum in "${sums[@]}"; do
+        entries+="'$sum'"
+        i=$((i + 1))
+        [[ $i -lt ${#sums[@]} ]] && entries+=" "
+    done
+    local newline="sha256sums=($entries)"
+    local tmp; tmp="$(mktemp)"
+    if grep -q '^sha256sums=' "$spec_file"; then
+        awk -v repl="$newline" '/^sha256sums=/ && !done {print repl; done=1; next} {print}' \
+            "$spec_file" > "$tmp"
+    else
+        cat "$spec_file" > "$tmp"
+        echo "$newline" >> "$tmp"
+    fi
+    mv "$tmp" "$spec_file"
+    log_info "Updated sha256sums in $spec_file"
 }
 
 # Build package
@@ -256,7 +307,7 @@ install_deps() {
 
 # Main
 main() {
-    local syncdeps=false install=false force=false nobuild=false noextract=false clean=false
+    local syncdeps=false install=false force=false nobuild=false noextract=false clean=false geninteg=false
     local hold=false release=false
     local spec_file=""
 
@@ -268,6 +319,7 @@ main() {
             -o|--nobuild) nobuild=true; shift ;;
             -e|--noextract) noextract=true; shift ;;
             -c|--clean) clean=true; shift ;;
+            -g|--geninteg) geninteg=true; shift ;;
             --hold) hold=true; shift ;;
             --release) release=true; shift ;;
             -h|--help)
@@ -295,6 +347,12 @@ main() {
 
     # Parse spec
     parse_spec "$spec_file"
+
+    if $geninteg; then
+        gen_integ "$spec_file"
+        exit 0
+    fi
+
     log_info "Building ${SPEC_PKGNAME}-${SPEC_PKGVER}-${SPEC_PKGREL}"
 
     # Install dependencies
