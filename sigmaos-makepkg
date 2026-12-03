@@ -19,6 +19,8 @@
 #       --repackage    Re-archive existing pkg/ without rebuilding
 #       --allsource    Re-download all sources even if cached
 #       --sign         GPG-sign the package (.pkg.tar.zst.sig)
+#       --key <id>     Sign with a specific GPG key
+#       --skippgpcheck Skip GPG signature checks on sources
 #   -e, --noextract   Do not extract sources
 #   -c, --clean       Clean up work files after build
 #   --hold            Hold package version after install
@@ -334,8 +336,10 @@ sign_package() {
     fi
     local args=(--batch --yes --pinentry-mode loopback --detach-sign
                 -o "$pkgfile.sig")
-    if [[ -n "${GPG_SIGNER:-}" ]]; then
-        args+=(--local-user "$GPG_SIGNER")
+    # --key <keyid> overrides GPG_SIGNER for this invocation.
+    local signer="${GPG_KEY:-${GPG_SIGNER:-}}"
+    if [[ -n "$signer" ]]; then
+        args+=(--local-user "$signer")
     fi
     if gpg "${args[@]}" "$pkgfile" >/dev/null 2>&1; then
         log_info "Package signed: $(basename "$pkgfile").sig"
@@ -382,6 +386,7 @@ main() {
     local syncdeps=false install=false force=false nobuild=false noextract=false clean=false geninteg=false
     local hold=false release=false packagelist=false repackage=false allsource=false sign=false
     local cleanbuild=false nodeps=false verifysource=false check=false
+    local skippgpcheck=false
     local spec_file=""
 
     while [[ $# -gt 0 ]]; do
@@ -397,6 +402,8 @@ main() {
             --repackage) repackage=true; shift ;;
             --allsource) allsource=true; shift ;;
             --sign) sign=true; shift ;;
+            --skippgpcheck) skippgpcheck=true; shift ;;
+            --key) GPG_KEY="${2:?--key needs a key id}"; shift 2 ;;
             -C|--cleanbuild) cleanbuild=true; shift ;;
             -d|--nodeps) nodeps=true; shift ;;
             --verifysource) verifysource=true; shift ;;
