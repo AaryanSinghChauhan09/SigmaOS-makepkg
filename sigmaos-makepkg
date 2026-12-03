@@ -91,34 +91,59 @@ parse_spec() {
     SPEC_MAKEDEPENDS="$makedepends"
 }
 
-# Download sources
+# Extract a parenthesized array (source=(...) / sha256sums=(...)) from a spec.
+extract_array() {
+    local spec_file="$1" key="$2"
+    local out=()
+    while IFS= read -r line; do
+        if [[ "$line" =~ ^${key}=\((.*)\) ]]; then
+            local items="${BASH_REMATCH[1]}"
+            local item
+            while IFS= read -r item; do
+                item="${item//\"/}"
+                item="${item//\'/}"
+                item="$(echo "$item" | xargs)"
+                [[ -n "$item" ]] && out+=("$item")
+            done < <(echo "$items" | tr ' ' '\n')
+        fi
+    done < "$spec_file"
+    printf '%s\n' "${out[@]}"
+}
+
+# Local filename a source entry downloads/copies to.
+# Supports Arch `filename::url` syntax; otherwise basename of the URL/path.
+source_filename() {
+    local src="$1"
+    if [[ "$src" == *"::"* ]]; then
+        echo "${src%%::*}"
+    else
+        basename "${src##*://}"
+    fi
+}
+
+# Download sources and verify sha256sums (makepkg parity).
 download_sources() {
     local spec_file="$1"
     local srcdir="$SRCDEST/$(basename "$spec_file" .PKGBUILD)"
     mkdir -p "$srcdir"
 
-    # Extract source URLs from spec
     local sources=()
-    while IFS= read -r line; do
-        if [[ "$line" =~ ^source=\((.*)\) ]]; then
-            local srcs="${BASH_REMATCH[1]}"
-            # Parse quoted strings
-            while IFS= read -r src; do
-                src="${src//\"/}"
-                src="${src//\'/}"
-                src="$(echo "$src" | xargs)"
-                [[ -n "$src" ]] && sources+=("$src")
-            done < <(echo "$srcs" | tr ' ' '\n')
-        fi
-    done < "$spec_file"
+    while IFS= read -r s; do [[ -n "$s" ]] && sources+=("$s"); done \
+        < <(extract_array "$spec_file" source)
+
+    local sums=()
+    while IFS= read -r s; do [[ -n "$s" ]] && sums+=("$s"); done \
+        < <(extract_array "$spec_file" sha256sums)
 
     for src in "${sources[@]}"; do
-        if [[ "$src" =~ ^https?:// ]]; then
-            local filename
-            filename=$(basename "$src")
+        local filename
+        filename=$(source_filename "$src")
+        if [[ "$src" =~ ^https?:// || "$src" == *"::http"* ]]; then
+            local url="${src##*::}"
+            if [[ "$url" != http* ]]; then url="$src"; fi
             if [[ ! -f "$srcdir/$filename" ]]; then
-                log_info "Downloading $src"
-                curl -L --progress-bar -o "$srcdir/$filename" "$src" || {
+                log_info "Downloading $url"
+                curl -L --progress-bar -o "$srcdir/$filename" "$url" || {
                     log_error "Failed to download $src"
                     return 1
                 }
@@ -126,9 +151,35 @@ download_sources() {
                 log_info "Source already exists: $filename"
             fi
         elif [[ -f "$src" ]]; then
-            cp "$src" "$srcdir/"
+            cp "$src" "$srcdir/$filename"
         fi
     done
+
+    # Verify checksums — sha256sums entries align with source order;
+    # "SKIP" entries are allowed (makepkg parity).
+    if [[ ${#sums[@]} -gt 0 ]]; then
+        i=0
+        for src in "${sources[@]}"; do
+            local sum=""
+            if [[ $i -lt ${#sums[@]} ]]; then sum="${sums[$i]}"; fi
+            i=$((i + 1))
+            [[ -z "$sum" || "$sum" == "SKIP" ]] && continue
+            local filename
+            filename=$(source_filename "$src")
+            local file="$srcdir/$filename"
+            if [[ ! -f "$file" ]]; then
+                log_error "Checksum declared but source missing: $filename"
+                return 1
+            fi
+            local actual
+            actual=$(sha256sum "$file" | awk '{print $1}')
+            if [[ "$actual" != "$sum" ]]; then
+                log_error "Checksum mismatch for $filename: expected $sum, got $actual"
+                return 1
+            fi
+            log_info "Checksum verified: $filename"
+        done
+    fi
 }
 
 # Build package
