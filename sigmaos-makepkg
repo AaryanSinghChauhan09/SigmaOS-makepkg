@@ -11,6 +11,10 @@
 #   -f, --force       Overwrite existing package
 #   -o, --nobuild     Download sources only
 #   -g, --geninteg    Regenerate sha256sums and exit
+#   -C, --cleanbuild  Remove $srcdir before building
+#   -d, --nodeps      Skip dependency installation
+#   --verifysource    Verify source checksums and exit
+#   --check           Run check() during build
 #       --packagelist Print the package filename that would be built
 #       --repackage    Re-archive existing pkg/ without rebuilding
 #       --allsource    Re-download all sources even if cached
@@ -267,10 +271,28 @@ build_package() {
         esac
     done
 
+    # Run pkgver() if defined (VCS packages re-resolve the version).
+    if grep -q "^pkgver()" "$spec_file"; then
+        log_info "Running pkgver()"
+        (cd "$builddir" && source "$spec_file" && pkgver)
+    fi
+
+    # Run prepare() if defined
+    if grep -q "^prepare()" "$spec_file"; then
+        log_info "Running prepare()"
+        (cd "$builddir" && source "$spec_file" && prepare)
+    fi
+
     # Run build() if defined
     if grep -q "^build()" "$spec_file"; then
         log_info "Running build()"
         (cd "$builddir" && source "$spec_file" && build)
+    fi
+
+    # Run check() if defined and --check was requested.
+    if [[ "${CHECK_RUN:-false}" == "true" ]] && grep -q "^check()" "$spec_file"; then
+        log_info "Running check()"
+        (cd "$builddir" && source "$spec_file" && check)
     fi
 
     # Run package() if defined
@@ -359,6 +381,7 @@ install_deps() {
 main() {
     local syncdeps=false install=false force=false nobuild=false noextract=false clean=false geninteg=false
     local hold=false release=false packagelist=false repackage=false allsource=false sign=false
+    local cleanbuild=false nodeps=false verifysource=false check=false
     local spec_file=""
 
     while [[ $# -gt 0 ]]; do
@@ -374,6 +397,10 @@ main() {
             --repackage) repackage=true; shift ;;
             --allsource) allsource=true; shift ;;
             --sign) sign=true; shift ;;
+            -C|--cleanbuild) cleanbuild=true; shift ;;
+            -d|--nodeps) nodeps=true; shift ;;
+            --verifysource) verifysource=true; shift ;;
+            --check) check=true; shift ;;
             --hold) hold=true; shift ;;
             --release) release=true; shift ;;
             -h|--help)
@@ -415,14 +442,25 @@ main() {
     log_info "Building ${SPEC_PKGNAME}-${SPEC_PKGVER}-${SPEC_PKGREL}"
 
     # Install dependencies
-    if $syncdeps; then
+    if $syncdeps && ! $nodeps; then
         local all_deps="$SPEC_DEPENDS $SPEC_MAKEDEPENDS"
         install_deps "$all_deps"
+    fi
+
+    # Clean build tree when requested (makepkg -C parity).
+    if $cleanbuild; then
+        rm -rf "$SRCDEST/$(basename "$spec_file" .PKGBUILD)"
     fi
 
     # Download sources
     if ! $nobuild; then
         download_sources "$spec_file" true "$allsource"
+    fi
+
+    # Verify source checksums only, then stop (makepkg --verifysource).
+    if $verifysource; then
+        log_info "Source verification complete"
+        exit 0
     fi
 
     # Build package
@@ -434,7 +472,7 @@ main() {
         repackage_package "$spec_file"
         pkgfile="$BUILT_PKGFILE"
     else
-        build_package "$spec_file"
+        CHECK_RUN=$check build_package "$spec_file"
         pkgfile="$BUILT_PKGFILE"
     fi
 
