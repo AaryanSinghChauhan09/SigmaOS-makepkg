@@ -11,6 +11,9 @@
 #   -f, --force       Overwrite existing package
 #   -o, --nobuild     Download sources only
 #   -g, --geninteg    Regenerate sha256sums and exit
+#       --packagelist Print the package filename that would be built
+#       --repackage    Re-archive existing pkg/ without rebuilding
+#       --allsource    Re-download all sources even if cached
 #   -e, --noextract   Do not extract sources
 #   -c, --clean       Clean up work files after build
 #   --hold            Hold package version after install
@@ -127,6 +130,7 @@ source_filename() {
 download_sources() {
     local spec_file="$1"
     local verify="${2:-true}"
+    local allsource="${3:-false}"
     local srcdir="$SRCDEST/$(basename "$spec_file" .PKGBUILD)"
     mkdir -p "$srcdir"
 
@@ -144,6 +148,9 @@ download_sources() {
         if [[ "$src" =~ ^https?:// || "$src" == *"::http"* ]]; then
             local url="${src##*::}"
             if [[ "$url" != http* ]]; then url="$src"; fi
+            if [[ "$allsource" == true ]]; then
+                rm -f "$srcdir/$filename"
+            fi
             if [[ ! -f "$srcdir/$filename" ]]; then
                 log_info "Downloading $url"
                 curl -L --progress-bar -o "$srcdir/$filename" "$url" || {
@@ -237,6 +244,8 @@ gen_integ() {
 build_package() {
     local spec_file="$1"
     local builddir="$BUILDDIR/$(basename "$spec_file" .PKGBUILD)"
+    # Resolve to absolute — we cd into builddir before sourcing.
+    spec_file="$(readlink -f "$spec_file")"
 
     rm -rf "$builddir"
     mkdir -p "$builddir"
@@ -270,20 +279,39 @@ build_package() {
     fi
 
     # Create package archive
+    archive_package "$builddir"
+}
+
+# Archive an existing builddir/pkg tree into $PKGDEST.
+# Shared by build_package and --repackage. Sets BUILT_PKGFILE.
+archive_package() {
+    local builddir="$1"
     local pkgfile="${SPEC_PKGNAME}-${SPEC_PKGVER}-${SPEC_PKGREL}-${SPEC_ARCH}.pkg.tar.zst"
     mkdir -p "$PKGDEST"
 
-    # Collect files
     local pkgroot="$builddir/pkg"
     if [[ -d "$pkgroot" ]]; then
-        tar -cf - -C "$pkgroot" . | zstd -o "$PKGDEST/$pkgfile"
+        tar -cf - -C "$pkgroot" . | zstd -f -o "$PKGDEST/$pkgfile"
         log_info "Package created: $pkgfile"
     else
-        log_error "No pkg/ directory found after build"
+        log_error "No pkg/ directory found in $builddir"
         return 1
     fi
 
-    echo "$PKGDEST/$pkgfile"
+    BUILT_PKGFILE="$PKGDEST/$pkgfile"
+}
+
+# --repackage: rebuild the package archive from the existing pkg/ tree
+# without re-running build()/package() (makepkg parity).
+repackage_package() {
+    local spec_file="$1"
+    local builddir="$BUILDDIR/$(basename "$spec_file" .PKGBUILD)"
+    if [[ ! -d "$builddir/pkg" ]]; then
+        log_error "No pkg/ directory in $builddir — run a build first"
+        return 1
+    fi
+    log_info "Repackaging from $builddir/pkg"
+    archive_package "$builddir"
 }
 
 # Install dependencies
@@ -308,7 +336,7 @@ install_deps() {
 # Main
 main() {
     local syncdeps=false install=false force=false nobuild=false noextract=false clean=false geninteg=false
-    local hold=false release=false
+    local hold=false release=false packagelist=false repackage=false allsource=false
     local spec_file=""
 
     while [[ $# -gt 0 ]]; do
@@ -320,6 +348,9 @@ main() {
             -e|--noextract) noextract=true; shift ;;
             -c|--clean) clean=true; shift ;;
             -g|--geninteg) geninteg=true; shift ;;
+            --packagelist) packagelist=true; shift ;;
+            --repackage) repackage=true; shift ;;
+            --allsource) allsource=true; shift ;;
             --hold) hold=true; shift ;;
             --release) release=true; shift ;;
             -h|--help)
@@ -353,6 +384,11 @@ main() {
         exit 0
     fi
 
+    if $packagelist; then
+        echo "$PKGDEST/${SPEC_PKGNAME}-${SPEC_PKGVER}-${SPEC_PKGREL}-${SPEC_ARCH}.pkg.tar.zst"
+        exit 0
+    fi
+
     log_info "Building ${SPEC_PKGNAME}-${SPEC_PKGVER}-${SPEC_PKGREL}"
 
     # Install dependencies
@@ -363,7 +399,7 @@ main() {
 
     # Download sources
     if ! $nobuild; then
-        download_sources "$spec_file"
+        download_sources "$spec_file" true "$allsource"
     fi
 
     # Build package
@@ -371,11 +407,15 @@ main() {
     if $nobuild; then
         pkgfile="${SPEC_PKGNAME}-${SPEC_PKGVER}-${SPEC_PKGREL}-${SPEC_ARCH}.pkg.tar.zst"
         pkgfile="$PKGDEST/$pkgfile"
+    elif $repackage; then
+        repackage_package "$spec_file"
+        pkgfile="$BUILT_PKGFILE"
     else
-        pkgfile=$(build_package "$spec_file")
+        build_package "$spec_file"
+        pkgfile="$BUILT_PKGFILE"
     fi
 
-    if [[ ! -f "$pkgfile" ]]; then
+    if ! $nobuild && [[ ! -f "$pkgfile" ]]; then
         log_error "Package file not found: $pkgfile"
         exit 1
     fi
