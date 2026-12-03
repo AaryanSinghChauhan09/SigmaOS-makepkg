@@ -8,6 +8,8 @@
 //! validates Arch packaging rules, and renders back deterministically.
 //! Replaces the generic `Tool` placeholder.
 
+pub mod srcinfo;
+
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -722,7 +724,8 @@ backup=('/etc/config.conf' '/etc/defaults.conf')
     #[test]
     fn test_groups_parsed_aaa() {
         // Arrange
-        let with_groups = "pkgname=x\npkgver=1\npkgrel=1\narch=('x86_64')\ngroups=('base' 'devel')\n";
+        let with_groups =
+            "pkgname=x\npkgver=1\npkgrel=1\narch=('x86_64')\ngroups=('base' 'devel')\n";
         // Act
         let p = parse(with_groups).unwrap();
         // Assert
@@ -732,7 +735,8 @@ backup=('/etc/config.conf' '/etc/defaults.conf')
     #[test]
     fn test_install_parsed_aaa() {
         // Arrange
-        let with_install = "pkgname=x\npkgver=1\npkgrel=1\narch=('x86_64')\ninstall='custom-install.sh'\n";
+        let with_install =
+            "pkgname=x\npkgver=1\npkgrel=1\narch=('x86_64')\ninstall='custom-install.sh'\n";
         // Act
         let p = parse(with_install).unwrap();
         // Assert
@@ -744,7 +748,10 @@ backup=('/etc/config.conf' '/etc/defaults.conf')
         // Arrange
         let missing = "pkgver=1\npkgrel=1\narch=('x86_64')\n";
         // Act & Assert
-        assert!(matches!(parse(missing), Err(PkgError::MissingField("pkgname"))));
+        assert!(matches!(
+            parse(missing),
+            Err(PkgError::MissingField("pkgname"))
+        ));
     }
 
     #[test]
@@ -752,7 +759,10 @@ backup=('/etc/config.conf' '/etc/defaults.conf')
         // Arrange
         let missing = "pkgname=x\npkgrel=1\narch=('x86_64')\n";
         // Act & Assert
-        assert!(matches!(parse(missing), Err(PkgError::MissingField("pkgver"))));
+        assert!(matches!(
+            parse(missing),
+            Err(PkgError::MissingField("pkgver"))
+        ));
     }
 
     #[test]
@@ -760,7 +770,10 @@ backup=('/etc/config.conf' '/etc/defaults.conf')
         // Arrange
         let missing = "pkgname=x\npkgver=1\narch=('x86_64')\n";
         // Act & Assert
-        assert!(matches!(parse(missing), Err(PkgError::MissingField("pkgrel"))));
+        assert!(matches!(
+            parse(missing),
+            Err(PkgError::MissingField("pkgrel"))
+        ));
     }
 
     #[test]
