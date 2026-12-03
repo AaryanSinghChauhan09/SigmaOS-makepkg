@@ -35,8 +35,8 @@ set -euo pipefail
 
 # Configuration
 SRCDEST="${SRCDEST:-/var/cache/sigmaos/makepkg/src}"
-PKGDEST="${SRCDEST%/src}/pkg"
-SRCPKGDEST="${SRCDEST%/src}/srcpkg"
+PKGDEST="${PKGDEST:-${SRCDEST%/src}/pkg}"
+SRCPKGDEST="${SRCPKGDEST:-${SRCDEST%/src}/srcpkg}"
 BUILDDIR="${BUILDDIR:-/tmp/sigmaos-build}"
 
 # Colors
@@ -89,6 +89,9 @@ parse_spec() {
     if [[ -z "$arch" ]]; then
         arch="x86_64"
     fi
+    # Normalize array/scalar arch syntax to a bare token:
+    # "('x86_64')" / "x86_64" / "(\"any\")" -> x86_64 / x86_64 / any
+    arch="$(echo "$arch" | tr -d "()'\"" | awk '{print $1}')"
 
     # Return values via global variables
     SPEC_PKGNAME="$pkgname"
@@ -304,18 +307,57 @@ build_package() {
     fi
 
     # Create package archive
-    archive_package "$builddir"
+    archive_package "$builddir" "$spec_file"
+}
+
+# Write a pacman-compatible .PKGINFO into the package root so the
+# resulting .pkg.tar.* is installable by sigmaos-pacman / pacman.
+write_pkginfo() {
+    local pkgroot="$1" spec_file="$2"
+    local out="$pkgroot/.PKGINFO"
+    {
+        echo "pkgname = ${SPEC_PKGNAME}"
+        echo "pkgbase = ${SPEC_PKGNAME}"
+        echo "pkgver = ${SPEC_PKGVER}-${SPEC_PKGREL}"
+        [[ -n "${SPEC_PKGDESC:-}" ]] && echo "pkgdesc = ${SPEC_PKGDESC}"
+        [[ -n "${SPEC_URL:-}" ]] && echo "url = ${SPEC_URL}"
+        echo "builddate = $(date +%s)"
+        echo "packager = ${PACKAGER:-SigmaOS makepkg}"
+        echo "size = $(du -sb "$pkgroot" | cut -f1)"
+        echo "arch = ${SPEC_ARCH}"
+        # license may be an array or a scalar.
+        local lic
+        lic="$(extract_array "$spec_file" license | tr '\n' ' ')"
+        [[ -z "$lic" && -n "${SPEC_LICENSE:-}" ]] && lic="$SPEC_LICENSE"
+        for l in $lic; do echo "license = $l"; done
+        # List fields: one 'key = item' line each (pacman .PKGINFO style).
+        local key item
+        for key in depends optdepends conflict provides replaces group backup; do
+            while IFS= read -r item; do
+                [[ -n "$item" ]] && echo "$key = $item"
+            done < <(extract_array "$spec_file" "$key")
+        done
+        # Scalar depends fallback (non-array spec syntax); strip any
+        # leftover array punctuation so "()" doesn't leak into .PKGINFO.
+        if [[ -z "$(extract_array "$spec_file" depends)" && -n "${SPEC_DEPENDS:-}" ]]; then
+            local dep_clean="${SPEC_DEPENDS//[()\"\']/ }"
+            for item in $dep_clean; do [[ -n "$item" ]] && echo "depend = $item"; done
+        fi
+    } > "$out"
 }
 
 # Archive an existing builddir/pkg tree into $PKGDEST.
 # Shared by build_package and --repackage. Sets BUILT_PKGFILE.
 archive_package() {
-    local builddir="$1"
+    local builddir="$1" spec_file="${2:-}"
     local pkgfile="${SPEC_PKGNAME}-${SPEC_PKGVER}-${SPEC_PKGREL}-${SPEC_ARCH}.pkg.tar.zst"
     mkdir -p "$PKGDEST"
 
     local pkgroot="$builddir/pkg"
     if [[ -d "$pkgroot" ]]; then
+        if [[ -n "$spec_file" ]]; then
+            write_pkginfo "$pkgroot" "$spec_file"
+        fi
         tar -cf - -C "$pkgroot" . | zstd -f -o "$PKGDEST/$pkgfile"
         log_info "Package created: $pkgfile"
     else
@@ -359,7 +401,7 @@ repackage_package() {
         return 1
     fi
     log_info "Repackaging from $builddir/pkg"
-    archive_package "$builddir"
+    archive_package "$builddir" "$spec_file"
 }
 
 # Install dependencies
