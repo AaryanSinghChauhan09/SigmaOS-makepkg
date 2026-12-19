@@ -1,6 +1,6 @@
 ---
 name: sigmaos-makepkg-maintenance
-description: Maintain SigmaOS-makepkg (sigmaos): Maintain SigmaOS-makepkg implementation, tests, security, and SigmaOS fleet parity.
+description: "Maintain SigmaOS-makepkg (sigmaos): Maintain SigmaOS-makepkg implementation, tests, security, and SigmaOS fleet parity."
 ---
 
 # SigmaOS-makepkg Maintenance & Parity Skill
