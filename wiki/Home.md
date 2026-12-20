@@ -1,6 +1,6 @@
 # SigmaOS-makepkg
 
-SigmaOS component: makepkg
+SigmaOS-makepkg: Arch PKGBUILD parser and package-build model.
 
 ## Overview
 
