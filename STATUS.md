@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** No GitHub description is set; component scope remains unclassified.
+- **Description:** SigmaOS-makepkg: Arch PKGBUILD parser and package-build model.
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-makepkg` · Version `0.1.0` · Kind `component` · Category `sigmaos`
 - **Declared Maturity:** `Stable` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
