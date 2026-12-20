@@ -1,6 +1,6 @@
 # SigmaOS-makepkg
 
-No GitHub description is set; component scope remains unclassified.
+SigmaOS-makepkg: Arch PKGBUILD parser and package-build model.
 
 - **Category:** Package Management
 - **Engine:** package_manager
