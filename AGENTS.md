@@ -15,6 +15,11 @@ Automated agents working on this component must:
 bash -n sigmaos-makepkg
 ./sigmaos-makepkg --help
 ./sigmaos-makepkg --nobuild PKGBUILD
+# Rust crate (src/ + Cargo.toml) — real implementation alongside the shell tool
+cargo build
+cargo test
+cargo clippy -- -D warnings
+cargo fmt --check
 ```
 
 ## Rules
