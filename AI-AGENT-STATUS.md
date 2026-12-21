@@ -8,16 +8,16 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-makepkg
 - **Description:** (no description)
-- **Implementation:** Rust crate — 3 source file(s), ~1123 LOC
+- **Implementation:** Rust crate — 3 source file(s), ~1123 LOC + shell tool(s): `sigmaos-makepkg`
 - **Language:** rust · **Maturity:** Stable
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** docs(readme): replace placeholder with registry description (2026-12-20)
-- **Working tree:** clean
+- **Last commit:** docs: replace placeholder descriptions with real component descriptions (2026-12-20)
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
 - **Origin:** https://github.com/AaryanSinghChauhan09/SigmaOS-makepkg.git
-- **Unpushed commits:** 1
+- **Unpushed commits:** 0
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
 - **Provides:** component
