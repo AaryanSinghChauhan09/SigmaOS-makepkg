@@ -11,8 +11,8 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Implementation:** Rust crate — 3 source file(s), ~1123 LOC + shell tool(s): `sigmaos-makepkg`
 - **Language:** rust · **Maturity:** Stable
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** docs: replace placeholder descriptions with real component descriptions (2026-12-20)
-- **Working tree:** 1 uncommitted change(s)
+- **Last commit:** docs: add cargo gate for Rust crate alongside shell tool (2026-12-21)
+- **Working tree:** clean
 
 ## Connection status
 
