@@ -17,7 +17,7 @@ docs = "github-wiki"
 description = "SigmaOS-makepkg: Arch PKGBUILD parser and package-build model."
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-makepkg"]
 depends_on = []
 
 [maturity]
