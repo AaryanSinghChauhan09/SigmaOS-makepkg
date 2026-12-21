@@ -7,11 +7,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-makepkg
-- **Description:** (no description)
-- **Implementation:** Rust crate — 3 source file(s), ~1123 LOC + shell tool(s): `sigmaos-makepkg`
+- **Description:** SigmaOS-makepkg: Arch PKGBUILD parser and package-build model.
+- **Implementation:** Rust — 4 source file(s), ~1133 LOC + 1 shell script(s), ~110 LOC + shell tool(s): `sigmaos-makepkg`
 - **Language:** rust · **Maturity:** Stable
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** docs: add cargo gate for Rust crate alongside shell tool (2026-12-21)
+- **Last commit:** docs(readme): regenerate — Quick start + What's next sections (2026-12-21)
 - **Working tree:** clean
 
 ## Connection status
