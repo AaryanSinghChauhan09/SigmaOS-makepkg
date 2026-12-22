@@ -4,7 +4,7 @@ SigmaOS-makepkg: Arch PKGBUILD parser and package-build model
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-makepkg`
 - **Maturity:** Stable
 
 ## Engineering principles
