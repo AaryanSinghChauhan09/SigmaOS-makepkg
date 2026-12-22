@@ -5,7 +5,7 @@
 - **Language:** Rust · **Maturity:** Stable
 - **Implementation:** Rust crate — 3 source file(s), ~1123 non-empty LOC + shell tool(s): `sigmaos-makepkg`
 - **Tests:** `tests/` present
-- **Provides:** `component`
+- **Provides:** `sigmaos-makepkg`
 
 ## Next milestone
 
