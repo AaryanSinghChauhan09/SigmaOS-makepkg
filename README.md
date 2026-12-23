@@ -1,6 +1,6 @@
 # SigmaOS-makepkg
 
-- **Description:** SigmaOS component: SigmaOS-makepkg
+- **Description:** Arch PKGBUILD parser and package-build model — parses PKGBUILD bash-assignment syntax into a validated Pkgbuild struct and renders back deterministically
 - **Kind:** component
 - **Language:** Rust · **Maturity:** Stable
 - **Implementation:** Rust crate — 3 source file(s), ~1123 non-empty LOC + shell tool(s): `sigmaos-makepkg`

@@ -3,7 +3,7 @@ name = "sigmaos_makepkg"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS-makepkg: Arch PKGBUILD parser and package-build model."
+description = "Arch PKGBUILD parser and package-build model — parses PKGBUILD bash-assignment syntax into a validated Pkgbuild struct and renders back deterministically"
 
 [dependencies]
 

@@ -10,11 +10,13 @@ format = "source"
 id = "SigmaOS-makepkg"
 license = "GPL-3.0-or-later"
 
+description = "Arch PKGBUILD parser and package-build model \u2014 parses PKGBUILD bash-assignment syntax into a validated Pkgbuild struct and renders back deterministically"
+
 [component.metadata]
 category = "sigmaos"
 branch = "main"
 docs = "github-wiki"
-description = "SigmaOS-makepkg: Arch PKGBUILD parser and package-build model."
+description = "Arch PKGBUILD parser and package-build model \u2014 parses PKGBUILD bash-assignment syntax into a validated Pkgbuild struct and renders back deterministically"
 
 [contract]
 provides = ["sigmaos-makepkg"]

@@ -7,12 +7,12 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-makepkg
-- **Description:** SigmaOS-makepkg: Arch PKGBUILD parser and package-build model.
+- **Description:** Arch PKGBUILD parser and package-build model — parses PKGBUILD bash-assignment syntax into a validated Pkgbuild struct and renders back deterministically
 - **Implementation:** Rust — 4 source file(s), ~1133 LOC + 1 shell script(s), ~110 LOC + shell tool(s): `sigmaos-makepkg`
 - **Language:** rust · **Maturity:** Stable
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** chore: sync Cargo.toml description from component manifest (2026-12-22)
-- **Working tree:** 1 uncommitted change(s)
+- **Last commit:** docs: regenerate README from component state (2026-12-23)
+- **Working tree:** 5 uncommitted change(s)
 
 ## Connection status
 

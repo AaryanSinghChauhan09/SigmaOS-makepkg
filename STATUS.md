@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** SigmaOS-makepkg: Arch PKGBUILD parser and package-build model.
+- **Description:** Arch PKGBUILD parser and package-build model — parses PKGBUILD bash-assignment syntax into a validated Pkgbuild struct and renders back deterministically
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-makepkg` · Version `0.1.0` · Kind `component` · Category `sigmaos`
 - **Declared Maturity:** `Stable` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

@@ -1,6 +1,6 @@
 # SigmaOS-makepkg Component Wiki
 
-SigmaOS-makepkg: Arch PKGBUILD parser and package-build model
+Arch PKGBUILD parser and package-build model — parses PKGBUILD bash-assignment syntax into a validated Pkgbuild struct and renders back deterministically
 
 ## Component contract
 
